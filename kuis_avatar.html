@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Kuis OSN SD Offline</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Poppins:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* Mengunci layar agar tidak dibuka di HP, tapi bisa dibuka di Laptop/Papan Interaktif */
+    @media (max-width: 767px) {
+      body { background: #000 !important; color: red !important; justify-content: center !important; }
+      .main-content { display: none !important; }
+      #warning-screen { display: flex !important; flex-direction: column; align-items: center; text-align: center; padding: 40px; }
+      #warning-screen h1 { font-size: 30px; }
+    }
+
+    body {
+      margin: 0; padding: 0; font-family: 'Poppins', sans-serif;
+      /* Menggunakan warna dasar jika gambar offline tidak ditemukan */
+      background-color: #0b1a2a;
+      background-image: url('bg-utama.jpg'); /* File gambar harus satu folder */
+      background-size: cover; background-position: center; background-attachment: fixed;
+      color: white; text-align: center; display: flex; flex-direction: column; min-height: 100vh; overflow: hidden; position: relative;
+    }
+    
+    #warning-screen { display: none; }
+    .main-content { display: flex; flex-direction: column; flex-grow: 1; width: 100%; height: 100%; }
+    .overlay { background: rgba(0, 0, 0, 0.6); position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: -1; }
+
+    #mute-btn {
+      position: absolute; top: 20px; right: 20px; background: rgba(0, 0, 0, 0.6); border: 2px solid #0ff;
+      color: white; font-size: 24px; border-radius: 50%; width: 60px; height: 60px; cursor: pointer;
+      z-index: 1000; transition: 0.3s; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+    }
+    #mute-btn:hover { background: #0ff; color: #000; transform: scale(1.1); }
+    
+    .container {
+      max-width: 800px; margin: auto; background: rgba(20, 40, 60, 0.85); padding: 40px;
+      border-radius: 15px; box-shadow: 0 0 30px rgba(0, 255, 255, 0.6); border: 3px solid #0ff;
+      max-height: 85vh; display: flex; flex-direction: column; position: relative;
+    }
+
+    h1, h2 { font-family: 'Press Start 2P', cursive; color: #0ff; font-size: 28px; line-height: 1.5; text-shadow: 2px 2px 5px #000; margin-top: 0; }
+    input {
+      width: 90%; padding: 20px; margin: 15px auto; border-radius: 10px; border: 3px solid #0ff;
+      font-size: 20px; font-family: 'Poppins', sans-serif; background: #fff; color: #333; font-weight: bold; text-align: center;
+    }
+    
+    button.btn-primary {
+      width: 100%; padding: 15px; margin: 10px 0; border-radius: 10px; border: none; font-size: 18px;
+      font-family: 'Poppins', sans-serif; background: linear-gradient(45deg, #00d2ff 0%, #3a7bd5 100%);
+      color: white; font-weight: bold; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; text-transform: uppercase;
+    }
+    button.btn-primary:hover { transform: scale(1.02); box-shadow: 0 0 15px #0ff; }
+    button.btn-danger { background: linear-gradient(45deg, #ff416c 0%, #ff4b2b 100%); }
+    button.btn-danger:hover { box-shadow: 0 0 15px #ff416c; }
+    button.btn-warning { background: linear-gradient(45deg, #f09819 0%, #edde5d 100%); color: #000; }
+    button.btn-warning:hover { box-shadow: 0 0 15px #f09819; }
+    
+    .hidden { display: none !important; }
+    .countdown { font-family: 'Press Start 2P', cursive; font-size: 150px; color: #ffeb3b; text-shadow: 0 0 40px #ff9800; margin: auto; }
+    
+    .option-btn {
+      width: 100%; background: rgba(0, 0, 0, 0.5); border: 2px solid #0ff; color: white; 
+      text-align: left; padding: 20px; margin: 10px 0; border-radius: 10px; font-size: 20px; cursor: pointer; transition: 0.3s;
+    }
+    .option-btn:hover { background: #0ff; color: #000; font-weight: bold; transform: translateX(10px); }
+
+    .category-container { display: flex; justify-content: center; gap: 30px; margin-top: 30px; }
+    .category-box {
+      width: 200px; height: 200px; border-radius: 20px; border: 4px solid #0ff;
+      cursor: pointer; position: relative; overflow: hidden; transition: 0.3s;
+      display: flex; align-items: flex-end; justify-content: center;
+      box-shadow: 0 0 15px rgba(0, 255, 255, 0.3); background-color: #113f67; background-size: cover; background-position: center;
+    }
+    .category-box::after {
+      content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 50%;
+      background: linear-gradient(to top, rgba(0,0,0,0.9), transparent); pointer-events: none;
+    }
+    .category-box:hover { transform: scale(1.1); box-shadow: 0 0 30px #0ff; border-color: #fff; }
+    .category-box span { position: relative; z-index: 1; color: white; font-family: 'Press Start 2P', cursive; font-size: 16px; margin-bottom: 20px; text-shadow: 2px 2px 4px #000; }
+    
+    /* Gambar untuk kotak kategori (pastikan file ada di folder yang sama) */
+    .box-ipa { background-image: url('img-ipa.jpg'); } 
+    .box-ips { background-image: url('img-ips.jpg'); } 
+    .box-mtk { background-image: url('img-mtk.jpg'); } 
+
+    .dashboard-buttons { display: flex; justify-content: space-between; gap: 15px; margin-top: 20px; flex-wrap: wrap; }
+    .dashboard-buttons button { flex: 1; min-width: 200px; margin: 0; font-size: 14px; }
+
+    .answer-key-box { margin-top: 20px; text-align: left; background: rgba(0, 0, 0, 0.7); padding: 20px; border-radius: 10px; border: 2px dashed #0ff; overflow-y: auto; flex-grow: 1; }
+    .answer-item { margin-bottom: 15px; border-bottom: 1px solid rgba(0,255,255,0.3); padding-bottom: 10px; }
+    .answer-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+    .q-text { color: #fff; font-size: 16px; font-weight: bold; }
+    .a-text { color: #00ff00; font-size: 16px; margin-top: 5px; font-weight: bold; }
+
+    #leaderboard-container { font-size: 16px; margin-bottom: 10px; text-align: left; background: rgba(0,0,0,0.5); padding: 15px; border-radius: 10px; }
+    .lb-entry { margin: 5px 0; border-bottom: 1px dotted #0ff; padding-bottom: 5px; display: flex; justify-content: space-between;}
+
+    footer { background: rgba(0, 0, 0, 0.9); border-top: 2px solid #0ff; color: #0ff; padding: 20px; text-align: center; font-size: 16px; font-weight: bold; margin-top: auto; }
+  </style>
+</head>
+<body>
+
+  <div id="warning-screen">
+    <h1>⚠️ AKSES DITOLAK</h1>
+    <p style="font-size: 24px; margin-top: 20px;">Silakan gunakan perangkat Layar Lebar (Laptop/PC/Papan Interaktif)!</p>
+  </div>
+
+  <div class="main-content">
+    <div class="overlay"></div>
+
+    <audio id="bgm" loop src="suara-bgm.mp3"></audio>
+    <audio id="sfx-go" src="suara-go.mp3"></audio>
+    <audio id="sfx-correct" src="suara-benar.mp3"></audio>
+
+    <button id="mute-btn" onclick="toggleMute()" title="Matikan/Nyalakan Suara">🔊</button>
+
+    <div class="container" id="screen-login">
+      <h1>OSN SD OFFLINE</h1>
+      <p style="font-size: 18px;">Mode Tanpa Internet Aktif!</p>
+      <input type="text" id="playerName" placeholder="Masukkan Nama Kamu" autocomplete="off" required>
+      <input type="text" id="playerClass" placeholder="Masukkan Kelas" autocomplete="off" required>
+      <button class="btn-primary" onclick="goToCategory()" style="width: 90%; margin: 15px auto;">LANJUTKAN MISI</button>
+    </div>
+
+    <div class="container hidden" id="screen-category">
+      <h2>PILIH ELEMENMU</h2>
+      <div class="category-container">
+        <div class="category-box box-ipa" onclick="startCountdown('IPA')"><span>IPA</span></div>
+        <div class="category-box box-ips" onclick="startCountdown('IPS')"><span>IPS</span></div>
+        <div class="category-box box-mtk" onclick="startCountdown('Matematika')"><span>MATEMATIKA</span></div>
+      </div>
+      <button class="btn-primary btn-danger" onclick="exitGame()" style="margin-top: 40px; width: 60%; align-self: center;">KELUAR (OUT)</button>
+    </div>
+
+    <div class="hidden" id="screen-countdown" style="margin: auto;">
+      <div class="countdown" id="count-number">3</div>
+    </div>
+
+    <div class="container hidden" id="screen-quiz">
+      <h2 id="quiz-title">Soal</h2>
+      <p id="question-text" style="font-size: 24px; min-height: 100px; font-weight: bold;"></p>
+      <div id="options-container" style="overflow-y: auto;"></div>
+    </div>
+
+    <div class="container hidden" id="screen-dashboard">
+      <h2>DASHBOARD PERINGKAT</h2>
+      <h3 id="final-score" style="color: #ffeb3b; font-size: 30px; margin: 10px 0;"></h3>
+      <div id="leaderboard-container"></div>
+      
+      <div id="answer-key-section" class="answer-key-box hidden"></div>
+
+      <div class="dashboard-buttons">
+        <button class="btn-primary btn-warning" onclick="toggleAnswerKey()">KUNCI JAWABAN</button>
+        <button class="btn-primary" onclick="resetToCategory()">MAIN LAGI</button>
+        <button class="btn-primary btn-danger" onclick="exitGame()">KELUAR</button>
+      </div>
+    </div>
+
+    <footer>Versi Offline | Dibuat oleh Barokatun Safitri, Guru Fisika SMAN 1 Buntulia, Duta Teknologi Kemendikdasmen Provinsi Gorontalo</footer>
+  </div>
+
+  <script>
+    // DATA 10 SOAL LENGKAP PER BIDANG
+    const questionsData = {
+      'IPA': [
+        { q: "Planet manakah yang dijuluki sebagai planet merah?", options: ["A. Venus", "B. Mars", "C. Jupiter", "D. Saturnus"], answer: 1 },
+        { q: "Proses pembuatan makanan pada tumbuhan hijau dengan bantuan cahaya matahari disebut?", options: ["A. Respirasi", "B. Asimilasi", "C. Fotosintesis", "D. Transpirasi"], answer: 2 },
+        { q: "Hewan yang dapat hidup di dua alam (darat dan air) tergolong ke dalam kelompok?", options: ["A. Mamalia", "B. Reptil", "C. Amfibi", "D. Aves"], answer: 2 },
+        { q: "Benda langit yang mengelilingi planet dan tidak memancarkan cahaya sendiri disebut?", options: ["A. Bintang", "B. Meteor", "C. Komet", "D. Satelit"], answer: 3 },
+        { q: "Alat pernapasan utama pada ikan adalah?", options: ["A. Paru-paru", "B. Trakea", "C. Insang", "D. Kulit"], answer: 2 },
+        { q: "Perubahan wujud benda dari cair menjadi gas disebut?", options: ["A. Menguap", "B. Menyublim", "C. Mencair", "D. Membeku"], answer: 0 },
+        { q: "Sumber energi panas dan cahaya terbesar bagi bumi adalah?", options: ["A. Bulan", "B. Matahari", "C. Bintang", "D. Gunung Berapi"], answer: 1 },
+        { q: "Bagian tumbuhan yang berfungsi utama menyerap air dan zat hara dari dalam tanah adalah?", options: ["A. Batang", "B. Daun", "C. Bunga", "D. Akar"], answer: 3 },
+        { q: "Bunyi tidak dapat merambat melalui medium apa?", options: ["A. Benda Padat", "B. Benda Cair", "C. Gas / Udara", "D. Ruang Hampa Udara"], answer: 3 },
+        { q: "Hewan pemakan daging digolongkan sebagai?", options: ["A. Herbivora", "B. Karnivora", "C. Omnivora", "D. Insektivora"], answer: 1 }
+      ],
+      'IPS': [
+        { q: "Kerajaan bercorak Hindu tertua di Indonesia adalah?", options: ["A. Majapahit", "B. Kutai", "C. Tarumanegara", "D. Sriwijaya"], answer: 1 },
+        { q: "Garis khayal yang membelah bumi menjadi bagian utara dan selatan adalah?", options: ["A. Garis Bujur", "B. Garis Khatulistiwa", "C. Garis Lintang", "D. Garis Meridian"], answer: 1 },
+        { q: "Organisasi pergerakan nasional pertama di Indonesia yang didirikan pada tahun 1908 adalah?", options: ["A. Budi Utomo", "B. Sarekat Islam", "C. Indische Partij", "D. PNI"], answer: 0 },
+        { q: "Gunung tertinggi di Indonesia yang puncaknya diselimuti salju abadi adalah?", options: ["A. Gunung Kerinci", "B. Gunung Rinjani", "C. Gunung Semeru", "D. Puncak Jaya"], answer: 3 },
+        { q: "Sumpah Pemuda diikrarkan oleh para pemuda Indonesia pada tanggal?", options: ["A. 17 Agustus 1945", "B. 28 Oktober 1928", "C. 1 Juni 1945", "D. 10 November 1945"], answer: 1 },
+        { q: "Candi Borobudur di Jawa Tengah merupakan peninggalan bersejarah bercorak agama?", options: ["A. Hindu", "B. Buddha", "C. Islam", "D. Konghucu"], answer: 1 },
+        { q: "Pahlawan wanita dari Aceh yang gigih memimpin perang melawan Belanda adalah?", options: ["A. R.A. Kartini", "B. Dewi Sartika", "C. Cut Nyak Dien", "D. Martha Christina Tiahahu"], answer: 2 },
+        { q: "Benua terluas di dunia adalah?", options: ["A. Benua Amerika", "B. Benua Eropa", "C. Benua Afrika", "D. Benua Asia"], answer: 3 },
+        { q: "Mata uang negara Jepang adalah?", options: ["A. Won", "B. Yen", "C. Yuan", "D. Baht"], answer: 1 },
+        { q: "Badan Penyelidik Usaha-usaha Persiapan Kemerdekaan Indonesia (BPUPKI) dalam bahasa Jepang disebut?", options: ["A. PPKI", "B. Dokuritsu Junbi Inkai", "C. Dokuritsu Junbi Cosakai", "D. Heiho"], answer: 2 }
+      ],
+      'Matematika': [
+        { q: "Hasil operasi hitung dari 25 x 4 - 10 adalah?", options: ["A. 80", "B. 90", "C. 100", "D. 110"], answer: 1 },
+        { q: "Sebuah segitiga memiliki alas 10 cm dan tinggi 8 cm. Berapa luas segitiga tersebut?", options: ["A. 80 cm²", "B. 40 cm²", "C. 20 cm²", "D. 18 cm²"], answer: 1 },
+        { q: "Pecahan di bawah ini yang senilai dengan pecahan 2/3 adalah?", options: ["A. 4/6", "B. 3/4", "C. 5/6", "D. 6/8"], answer: 0 },
+        { q: "Faktor Persekutuan Terbesar (FPB) dari 24 dan 36 adalah?", options: ["A. 6", "B. 8", "C. 12", "D. 24"], answer: 2 },
+        { q: "Kelipatan Persekutuan Terkecil (KPK) dari 6 dan 8 adalah?", options: ["A. 14", "B. 24", "C. 32", "D. 48"], answer: 1 },
+        { q: "Jika panjang rusuk sebuah bak mandi berbentuk kubus adalah 5 cm, berapakah volumenya?", options: ["A. 15 cm³", "B. 25 cm³", "C. 100 cm³", "D. 125 cm³"], answer: 3 },
+        { q: "Waktu 2,5 jam sama dengan berapa menit?", options: ["A. 120 menit", "B. 150 menit", "C. 180 menit", "D. 200 menit"], answer: 1 },
+        { q: "Sudut yang besarnya lebih dari 90 derajat tetapi kurang dari 180 derajat disebut?", options: ["A. Sudut Lancip", "B. Sudut Siku-siku", "C. Sudut Tumpul", "D. Sudut Pelurus"], answer: 2 },
+        { q: "Berapakah hasil dari akar pangkat dua dari 144?", options: ["A. 12", "B. 14", "C. 16", "D. 24"], answer: 0 },
+        { q: "Pak Budi membeli 3 lusin pensil untuk siswa. Berapa jumlah total pensil yang dibeli Pak Budi?", options: ["A. 12 buah", "B. 24 buah", "C. 30 buah", "D. 36 buah"], answer: 3 }
+      ]
+    };
+
+    let pName = '', pClass = '', pSubject = '', score = 0, currentQ = 0;
+    let selectedQuestions = [];
+    let isMuted = false;
+
+    function openFullscreen() {
+      let elem = document.documentElement;
+      if (elem.requestFullscreen) { elem.requestFullscreen(); } 
+      else if (elem.webkitRequestFullscreen) { elem.webkitRequestFullscreen(); } 
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      let bgm = document.getElementById('bgm');
+      let muteBtn = document.getElementById('mute-btn');
+      if (isMuted) { bgm.volume = 0; muteBtn.innerText = "🔇"; } 
+      else { bgm.volume = 0.6; muteBtn.innerText = "🔊"; }
+    }
+
+    function playBGM() {
+      let bgm = document.getElementById('bgm');
+      bgm.volume = isMuted ? 0 : 0.6;
+      bgm.play().catch(e => console.log("Pastikan file suara-bgm.mp3 ada di folder jika offline."));
+    }
+
+    function playBeep() {
+      if (isMuted) return;
+      try {
+        let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let oscillator = audioCtx.createOscillator();
+        let gainNode = audioCtx.createGain();
+        oscillator.type = 'sine'; oscillator.frequency.value = 800;
+        gainNode.gain.setValueAtTime(1, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+        oscillator.connect(gainNode); gainNode.connect(audioCtx.destination);
+        oscillator.start(); oscillator.stop(audioCtx.currentTime + 0.15);
+      } catch(e) {}
+    }
+
+    function goToCategory() {
+      pName = document.getElementById('playerName').value;
+      pClass = document.getElementById('playerClass').value;
+      if (!pName || !pClass) { alert("Nama dan Kelas wajib diisi Komandan!"); return; }
+      openFullscreen(); playBGM();
+      document.getElementById('screen-login').classList.add('hidden');
+      document.getElementById('screen-category').classList.remove('hidden');
+    }
+
+    function startCountdown(subject) {
+      pSubject = subject;
+      selectedQuestions = questionsData[subject];
+      document.getElementById('screen-category').classList.add('hidden');
+      document.getElementById('screen-countdown').classList.remove('hidden');
+      
+      let count = 3;
+      let countEl = document.getElementById('count-number');
+      countEl.innerText = count; playBeep(); 
+      
+      let timer = setInterval(() => {
+        count--;
+        if (count > 0) { countEl.innerText = count; playBeep(); } 
+        else if (count === 0) {
+          countEl.innerText = "GO!";
+          let goSound = document.getElementById('sfx-go');
+          if (!isMuted) { goSound.volume = 1.0; goSound.currentTime = 0; goSound.play().catch(e=>{}); }
+        } else {
+          clearInterval(timer);
+          document.getElementById('screen-countdown').classList.add('hidden');
+          startQuiz();
+        }
+      }, 1000);
+    }
+
+    function startQuiz() {
+      document.getElementById('screen-quiz').classList.remove('hidden');
+      document.getElementById('quiz-title').innerText = "MISI " + pSubject.toUpperCase();
+      loadQuestion();
+    }
+
+    function loadQuestion() {
+      if (currentQ >= selectedQuestions.length) { finishQuiz(); return; }
+      let qData = selectedQuestions[currentQ];
+      document.getElementById('question-text').innerText = (currentQ + 1) + ". " + qData.q;
+      
+      let optionsHtml = '';
+      qData.options.forEach((opt, idx) => {
+        optionsHtml += `<button class="option-btn" onclick="checkAnswer(${idx})">${opt}</button>`;
+      });
+      document.getElementById('options-container').innerHTML = optionsHtml;
+    }
+
+    function checkAnswer(idx) {
+      if (idx === selectedQuestions[currentQ].answer) {
+        score += 10;
+        let sfxCorrect = document.getElementById('sfx-correct');
+        if (!isMuted) { sfxCorrect.currentTime = 0; sfxCorrect.play().catch(e=>{}); }
+      }
+      currentQ++; loadQuestion();
+    }
+
+    function finishQuiz() {
+      document.getElementById('screen-quiz').classList.add('hidden');
+      document.getElementById('screen-dashboard').classList.remove('hidden');
+      document.getElementById('final-score').innerText = "SKOR AKHIR: " + score;
+      
+      generateAnswerKey();
+      saveScoreOffline();
+    }
+
+    // FUNGSI SIMPAN SKOR LOKAL KE LAPTOP (Tanpa Internet/Google Sheet)
+    function saveScoreOffline() {
+      let history = JSON.parse(localStorage.getItem('kuisOfflineScores')) || [];
+      history.push({ name: pName, class: pClass, subject: pSubject, score: score });
+      history.sort((a, b) => b.score - a.score); // Urutkan skor tertinggi
+      localStorage.setItem('kuisOfflineScores', JSON.stringify(history));
+      showLeaderboard(history);
+    }
+
+    function showLeaderboard(history) {
+      let html = `<p style="color: #0ff; font-weight:bold; margin-top:0;">🏆 TOP 5 PERINGKAT LOKAL 🏆</p>`;
+      let top5 = history.slice(0, 5);
+      top5.forEach((p, index) => {
+        html += `<div class="lb-entry">
+                   <span>${index + 1}. ${p.name} (${p.class}) - ${p.subject}</span>
+                   <span style="color:#ffeb3b; font-weight:bold;">${p.score} Poin</span>
+                 </div>`;
+      });
+      document.getElementById('leaderboard-container').innerHTML = html;
+    }
+
+    function generateAnswerKey() {
+      let html = '<h3 style="color:#0ff; text-align:center; margin-top:0;">KUNCI JAWABAN BENAR</h3>';
+      selectedQuestions.forEach((q, index) => {
+        let correctText = q.options[q.answer];
+        html += `<div class="answer-item"><div class="q-text">${index + 1}. ${q.q}</div><div class="a-text">✔️ ${correctText}</div></div>`;
+      });
+      document.getElementById('answer-key-section').innerHTML = html;
+    }
+
+    function toggleAnswerKey() {
+      document.getElementById('answer-key-section').classList.toggle('hidden');
+    }
+
+    function resetToCategory() {
+      score = 0; currentQ = 0;
+      document.getElementById('screen-dashboard').classList.add('hidden');
+      document.getElementById('answer-key-section').classList.add('hidden'); 
+      document.getElementById('screen-category').classList.remove('hidden');
+    }
+
+    function exitGame() {
+      if (document.exitFullscreen) { document.exitFullscreen().catch(e => {}); }
+      location.reload();
+    }
+  </script>
+</body>
+</html>
